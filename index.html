@@ -10,7 +10,7 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#181818;--ink:#eee;--mut:#aaa;--line:#444;--soft:#262626}}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 400px;height:100dvh}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) 400px;height:100dvh}
 header{grid-column:1/-1;display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap}
 h1{font-size:17px;margin:0 8px 0 0}h2{font-size:18px;margin:0 0 8px}h3{font-size:16px;margin:18px 0 4px}
 form{display:flex;gap:6px;flex:1 1 220px;position:relative}
@@ -31,12 +31,15 @@ small,.m{color:var(--mut);font-size:14px}ul{padding-left:20px;margin:6px 0}li{ma
 label input{width:20px;height:20px;min-height:0;flex:none}a{color:inherit}
 textarea{width:100%;height:70px}.warn{background:var(--soft);padding:8px 10px;margin:8px 0;font-size:14px}
 .leaflet-container{font:inherit}.lab{background:none;border:0;box-shadow:none;font-size:13px;color:#333;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff}
-@media(max-width:800px){body{grid-template:auto 45dvh minmax(0,1fr)/minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}h1{display:none}header button{padding:6px 10px}}
+#now{grid-column:1/-1;border:0;border-bottom:1px solid var(--line);border-radius:0;display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap;text-align:left;white-space:normal;width:100%;padding:8px 12px}
+#now b{padding:2px 10px;border-radius:4px;color:#fff}.g{background:#1f6b35}.y{background:#6b5a00}.x{background:#b3261e}.n{background:#44525c}
+@media(max-width:800px){body{grid-template:auto auto 38dvh minmax(0,1fr)/minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}h1{display:none}header button{padding:6px 10px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <header><h1>韓國飛行地圖</h1>
 <form id="f" autocomplete="off"><input id="q" placeholder="地點、韓文地名或座標" aria-label="搜尋地點或座標"><button>搜尋</button><div id="hits" hidden></div></form>
 <button id="gps">我的位置</button></header>
+<button id="now" aria-live="polite">目前位置的風速與天氣：按這裡定位</button>
 <div id="wrap"><div id="map" role="application" aria-label="空域地圖"></div><div id="bases" role="group" aria-label="底圖"><p id="bmsg" role="status" hidden></p></div></div>
 <aside><nav role="tablist" id="nav"></nav>
 <section id="s-here"><h2>先選一個地點</h2><p>點地圖任一處、搜尋地點，或按「我的位置」。</p><div id="quick" class="row"></div></section>
@@ -143,8 +146,39 @@ const pick=(ll,name,note,move)=>{
  show('here')};
 const favs=()=>{const v=store.get('fav',[]),el=$('fav')||$('quick2');if(!el)return;el.innerHTML=v.length?'<h3>收藏地點</h3>'+v.map((x,i)=>`<div class="row"><button data-g="${i}" style="flex:1;text-align:left;white-space:normal">${esc(x.n)}</button><button data-x="${i}" aria-label="刪除 ${esc(x.n)}">刪除</button></div>`).join(''):'';
  el.onclick=e=>{const g=e.target.dataset;if(g.g)pick(v[g.g].ll,v[g.g].n,v[g.g].note,1);if(g.x){v.splice(g.x,1);store.set('fav',v);favs()}}};
+/* ---- 天氣與起飛建議 ----
+ Lito X1 抗風上限約 10.7 m/s。門檻：陣風達 10.7 或平均風達 8 不建議；陣風達 8 或平均風達 5.5 要小心 */
+const LIM={bad:[8,10.7],care:[5.5,8]};
+const WC=c=>c==0?'晴':c<=2?'晴時多雲':c==3?'陰':c<=48?'霧':c<=57?'毛毛雨':c<=67?'雨':c<=77?'雪':c<=82?'陣雨':c<=86?'陣雪':'雷雨';
+const judge=c=>{const bad=[],care=[],w=c.wind_speed_10m,g=c.wind_gusts_10m,hi=Math.max(c.wind_speed_80m??0,c.wind_speed_120m??0),k=c.weather_code,v=c.visibility;
+ if(!c.is_day)bad.push('現在是夜間');
+ if(g>=LIM.bad[1])bad.push('陣風超過機體抗風上限');else if(w>=LIM.bad[0])bad.push('風太強');else if(g>=LIM.care[1]||w>=LIM.care[0])care.push('風偏強');
+ if(hi>=LIM.bad[1])bad.push('高空風超過抗風上限');else if(hi>=LIM.bad[0]&&!bad.length)care.push('高空風偏強');
+ if(k>=95)bad.push('有雷雨');else if(c.precipitation>0||k>=51)bad.push('有雨或雪');else if(k==45||k==48)bad.push('有霧');
+ if(v!=null&&v<2000&&k!=45&&k!=48)bad.push('能見度不足');
+ if(c.temperature_2m<=-10||c.temperature_2m>=40)bad.push('氣溫超出機體範圍');else if(c.temperature_2m<5)care.push('低溫，電池掉電較快');
+ return bad.length?{c:'x',t:'不建議起飛',why:bad}:care.length?{c:'y',t:'小心飛',why:care}:{c:'g',t:'天氣適合',why:[]}};
+const getWx=async ll=>{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ll[0]}&longitude=${ll[1]}&current=temperature_2m,precipitation,weather_code,visibility,is_day,wind_speed_10m,wind_gusts_10m,wind_speed_80m,wind_speed_120m&wind_speed_unit=ms`,{cache:'no-store'});if(!r.ok)throw 0;return(await r.json()).current};
+const n1=x=>Number(x).toFixed(1);
+const facts=c=>{const hi=[c.wind_speed_80m,c.wind_speed_120m].filter(x=>x!=null);return `${WC(c.weather_code)} ${Math.round(c.temperature_2m)}°C，風速 ${n1(c.wind_speed_10m)} m/s，陣風 ${n1(c.wind_gusts_10m)} m/s${hi.length?`，約百米高 ${n1(Math.max(...hi))} m/s`:''}${c.precipitation>0?`，降水 ${c.precipitation} mm`:''}`};
+const inKR=ll=>ll[0]>=33&&ll[0]<=38.7&&ll[1]>=124.5&&ll[1]<=131.9&&!(ll[0]<34.8&&ll[1]>128.95);
 const wx=async ll=>{const el=$('wx');if(embedded){el.textContent='這個版本無法讀取即時天氣，請用下方 Windy 連結。';return}
- el.textContent='讀取天氣中';try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ll[0]}&longitude=${ll[1]}&current=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m&wind_speed_unit=ms`);if(!r.ok)throw 0;const c=(await r.json()).current;if(cur.ll==ll)$('wx').textContent=`現在 ${c.temperature_2m}°C，風速 ${c.wind_speed_10m} m/s，陣風 ${c.wind_gusts_10m} m/s，降水 ${c.precipitation} mm（Open-Meteo）`}catch{if($('wx'))$('wx').textContent='天氣讀取失敗，請用下方 Windy 連結。'}};
+ el.textContent='讀取天氣中';try{const c=await getWx(ll);if(cur.ll!=ll||!$('wx'))return;const j=judge(c);$('wx').textContent=`${facts(c)}。${j.t}${j.why.length?'：'+j.why.join('、'):''}。`}catch{if(cur.ll==ll&&$('wx'))$('wx').textContent='天氣讀取失敗，請用下方 Windy 連結。'}};
+// 頂端列：永遠跟著 GPS 所在位置，不受地圖選點影響
+let here=null,busy=false;
+const drawNow=async()=>{if(!here||busy)return;busy=true;const ll=here,el=$('now');
+ const kr=inKR(ll),lv=kr?Math.max(0,...query(ll).filter(x=>x.d<=0).map(x=>K[x.z.k][1])):0;
+ try{const c=await getWx(ll);let j=judge(c);
+  if(lv>=2)j={c:'x',t:lv==3?'禁飛區，不能起飛':'未取得許可不能起飛',why:j.why};
+  else if(lv==1&&j.c!='x')j={c:'y',t:'先查公告再飛',why:j.why};
+  const hm=new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+  el.innerHTML=`<b class="${j.c}">${j.t}</b><span>${facts(c)}</span><small>${esc([...j.why,kr?'':'不在韓國，未判斷空域',hm+' 更新'].filter(Boolean).join('，'))}</small>`}
+ catch{el.innerHTML=`<b class="${lv>=2?'x':'n'}">${lv==3?'禁飛區，不能起飛':lv==2?'未取得許可不能起飛':'無法判斷'}</b><span>天氣讀取失敗，按這裡重試</span>`}
+ busy=false;if(here!=ll)drawNow()};
+const locate=()=>new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(p=>{here=[+p.coords.latitude.toFixed(5),+p.coords.longitude.toFixed(5)];store.set('gps',1);drawNow();ok(p)},no,{enableHighAccuracy:true,timeout:15000,maximumAge:60000}));
+const auto=()=>{if(store.get('gps',0)&&!document.hidden)locate().catch(()=>{here?drawNow():$('now').textContent='定位失敗，按這裡重試'})};
+if(embedded)$('now').textContent='目前位置的風速與天氣，要用你自己的網址開啟才能顯示';
+else if(navigator.geolocation){$('now').onclick=()=>{$('now').textContent='定位中';locate().catch(()=>$('now').textContent='定位失敗，請確認已允許位置權限，再按一次')};if(store.get('gps',0))$('now').textContent='定位中';auto();setInterval(auto,6e5);document.addEventListener('visibilitychange',auto)}
 map.on('click',e=>pick([e.latlng.lat,e.latlng.lng]));
 const parse=s=>{const m=s.match(/@?(-?\d{1,3}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)/);if(!m)return;let a=+m[1],b=+m[2];if(a>90)[a,b]=[b,a];return Math.abs(a)<=90?[a,b]:undefined};
 const find=s=>{s=s.trim().toLowerCase();return s?PLACES.filter(p=>(p.n+' '+(p.a||'')).toLowerCase().includes(s)).slice(0,12):[]};
@@ -153,7 +187,7 @@ const go=p=>{$('hits').hidden=true;$('q').value=p.n;pick(p.ll,p.n,p.adm?'這是�
 $('q').oninput=hits;$('f').onsubmit=e=>{e.preventDefault();const c=parse($('q').value);if(c){$('hits').hidden=true;pick(c,'','',1);return}const v=find($('q').value);if(v[0])go(v[0]);else{$('hits').hidden=false;$('hits').innerHTML='<p style="padding:0 12px">找不到。可以貼上 Google 地圖的座標，例如 33.4581, 126.9425</p>'}};
 $('gps').onclick=()=>{const b=$('gps'),bad=t=>{b.textContent='我的位置';show('here');$('s-here').insertAdjacentHTML('afterbegin',`<p class="warn">${t}</p>`)};
  if(embedded||!navigator.geolocation)return bad('這個版本拿不到 GPS。請在 Google 地圖長按目前位置，複製座標貼到搜尋框；放到自己的網址後就能直接定位。');
- b.textContent='定位中';navigator.geolocation.getCurrentPosition(p=>{b.textContent='我的位置';pick([p.coords.latitude,p.coords.longitude],'我的位置',p.coords.accuracy>100?`定位誤差約 ${Math.round(p.coords.accuracy)} 公尺，請在地圖上確認。`:'',1)},()=>bad('定位失敗。請確認瀏覽器已允許位置權限。'),{enableHighAccuracy:true,timeout:15000})};
+ b.textContent='定位中';locate().then(p=>{b.textContent='我的位置';pick([p.coords.latitude,p.coords.longitude],'我的位置',p.coords.accuracy>100?`定位誤差約 ${Math.round(p.coords.accuracy)} 公尺，請在地圖上確認。`:'',1)}).catch(()=>bad('定位失敗。請確認瀏覽器已允許位置權限。'))};
 
 /* ---- 分頁 ---- */
 const TAB={here:'查詢',layer:'圖層',rule:'規定',log:'紀錄'};
@@ -165,7 +199,7 @@ $('s-here').insertAdjacentHTML('beforeend','<div id="quick2"></div>');favs();
 $('links').innerHTML=[['空域地圖（드론원스톱）','https://drone.onestop.go.kr/common/flightArea'],['飛行核准與空拍申請','https://drone.onestop.go.kr/'],['航空公告 AIP 與 NOTAM','https://aim.koca.go.kr/'],['韓國氣象廳','https://www.weather.go.kr/']].map(x=>`<li><a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a></li>`).join('');
 
 /* ---- 檢查表與紀錄 ---- */
-const CK=['看過官方空域地圖，這個點沒有限制或已取得核准','查過今天的 NOTAM 與臨時禁飛','確認起飛點管理單位允許（海灘、古蹟、公園、私有地）','畫面內沒有軍事或國安設施；不確定就先申請空拍','現在是日出後、日落前','限高設定在 150 公尺以下','起飛重量在 250 克以下','風速與陣風在機體承受範圍內','返航點與返航高度已設定'];
+const CK=['看過官方空域地圖，這個點沒有限制或已取得核准','查過今天的 NOTAM 與臨時禁飛','確認起飛點管理單位允許（海灘、古蹟、公園、私有地）','畫面內沒有軍事或國安設施；不確定就先申請空拍','現在是日出後、日落前','限高設定在 150 公尺以下','起飛重量在 250 克以下','風速與陣風在機體承受範圍內（Lito X1 上限約 10.7 m/s）','返航點與返航高度已設定'];
 const ck=store.get('chk',{});
 const drawC=()=>$('chk').innerHTML=CK.map((c,i)=>`<label><input type="checkbox" id="ck-${i}" ${ck[i]?'checked':''}>${c}</label>`).join('');drawC();
 $('chk').onchange=e=>{ck[e.target.id.slice(3)]=e.target.checked;store.set('chk',ck)};$('chkreset').onclick=()=>{for(const i in ck)delete ck[i];store.set('chk',ck);drawC()};
@@ -179,6 +213,6 @@ $('log').oninput=e=>{const i=e.target.dataset.n;if(i){log[i].memo=e.target.value
 $('log').onclick=e=>{const i=e.target.dataset.d;if(i){log.splice(i,1);keep()}};
 $('copy').onclick=async()=>{const t=log.map(x=>[tm(x.in),x.out?tm(x.out):'飛行中',x.n,x.ll.join(' '),T[x.lv],x.memo||''].join('\t')).join('\n');try{await navigator.clipboard.writeText(t);$('lmsg').textContent='已複製，可貼到試算表。'}catch{$('lmsg').textContent='無法複製。'}};
 drawL();
-window.kfly={query,sun,ZONES};
+window.kfly={judge,query,sun,ZONES};
 }
 </script></body></html>
