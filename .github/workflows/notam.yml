@@ -1,0 +1,27 @@
+# 每 2 小時抓一次韓國航空公告，結果放在 data 分支的 notam.json。要停用：Actions 頁面選這個流程，按 Disable workflow
+name: 更新韓國航空公告
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['notam_fetch.py', '.github/workflows/notam.yml']
+permissions:
+  contents: write
+concurrency: notam
+jobs:
+  notam:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir out && python3 notam_fetch.py out/notam.json
+      - run: |
+          cd out
+          git init -q -b data
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add notam.json
+          git commit -qm "公告更新 $(date -u +%FT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
