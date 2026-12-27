@@ -1,62 +1,87 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <title>韓國飛行地圖</title>
-<meta name="claude:search" content="韓國無人機空域查詢網頁工具。點地圖、搜尋地點或輸入座標，就會列出該點的禁飛區、機場管制圈、限航區與國立公園規定，並提供飛行前檢查表、報到報離紀錄與法規摘要。功能骨架版，介面樸素，類似台灣民航局 Drone Map。">
+<meta name="claude:search" content="韓國無人機空域查詢網頁工具。點地圖、搜尋地點或輸入座標，就會列出該點的禁飛區、機場管制圈、限航區與國立公園規定，並提供飛行前檢查表、報到報離紀錄與法規摘要。米白底、細線與襯線標題的簡約日式版面，類似台灣民航局 Drone Map。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@400;500&display=swap">
 <style>
-:root{color-scheme:light;--bg:#fff;--ink:#1a1a1a;--mut:#5c5c5c;--line:#d4d4d4;--soft:#f3f3f3}
-:root[data-theme=dark]{color-scheme:dark;--bg:#181818;--ink:#eee;--mut:#aaa;--line:#444;--soft:#262626}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#181818;--ink:#eee;--mut:#aaa;--line:#444;--soft:#262626}}
+/* 日式旅宿感：米白紙底、墨色細線、雙層畫框、細襯線標題。警示色只留給飛行風險 */
+:root{color-scheme:light;--bg:#f7f7f2;--ink:#1f2624;--mut:#5b625f;--line:#c9cbc4;--soft:#ecece5;--ban:#9a2a20;--per:#a84a14;--chk:#6f5c12;--ok:#2f5d46}
+:root[data-theme=dark]{color-scheme:dark;--bg:#161b1a;--ink:#ecebe4;--mut:#a5aaa5;--line:#3b4341;--soft:#212827}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#161b1a;--ink:#ecebe4;--mut:#a5aaa5;--line:#3b4341;--soft:#212827}}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) 400px;height:100dvh}
-header{grid-column:1/-1;display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap}
-h1{font-size:17px;margin:0 8px 0 0}h2{font-size:18px;margin:0 0 8px}h3{font-size:16px;margin:18px 0 4px}
-form{display:flex;gap:6px;flex:1 1 220px;position:relative}
-input,button,select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;min-height:44px;padding:6px 12px}
-input:not([type=checkbox]){flex:1;width:100%}button{cursor:pointer;white-space:nowrap}
-:focus-visible{outline:3px solid #2673d9;outline-offset:1px}
-#hits{position:absolute;z-index:1200;top:48px;left:0;right:0;background:var(--bg);border:1px solid var(--line);max-height:50vh;overflow:auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.8 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;letter-spacing:.03em;display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) 440px;height:100dvh}
+.la{font-family:"Cormorant Garamond",Georgia,serif;font-weight:300;letter-spacing:.02em}
+header{grid-column:1/-1;display:flex;gap:10px 28px;padding:12px 20px;align-items:center;flex-wrap:wrap}
+h1{font:400 15px/1.3 "Noto Serif TC",serif;letter-spacing:.14em;margin:0}h1 .la{display:block;font-size:22px;letter-spacing:.04em}
+h2{font:400 25px/1.4 "Noto Serif TC",serif;letter-spacing:.06em;margin:0 0 14px}
+h3{font:500 15px/1.6 "Noto Sans TC",sans-serif;margin:26px 0 6px;padding-top:14px;border-top:1px solid var(--line)}
+form{display:flex;flex:1 1 220px;position:relative;border-bottom:1px solid var(--ink)}
+input,button{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:1px solid var(--ink);border-radius:0;min-height:44px;padding:6px 14px}
+input:not([type=checkbox]){flex:1;width:100%;border:0;padding:6px 2px;font-size:16px}input::placeholder{color:var(--mut)}
+form button{border:0}button{cursor:pointer;white-space:nowrap}button:hover{background:var(--soft)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}form input:focus-visible{outline-offset:-2px}
+#hits{position:absolute;z-index:1200;top:50px;left:0;right:0;background:var(--bg);border:1px solid var(--ink);max-height:50vh;overflow:auto}
 #hits button{display:block;width:100%;border:0;border-bottom:1px solid var(--line);text-align:left;white-space:normal}
-#wrap{position:relative}#map{background:#dfe6ea;z-index:0;height:100%}#bases{position:absolute;top:10px;right:10px;z-index:5;display:flex;flex-wrap:wrap;justify-content:flex-end;max-width:230px}#bases button{border-radius:0;margin-left:-1px}#bases [aria-pressed=true]{background:var(--ink);color:var(--bg)}#bmsg{margin:4px 0 0;padding:6px 8px;background:var(--bg);border:1px solid var(--line);font-size:14px}
-aside{border-left:1px solid var(--line);display:flex;flex-direction:column}
-nav{display:flex;border-bottom:1px solid var(--line)}nav button{flex:1;border:0;border-radius:0;padding:6px 2px}nav [aria-selected=true]{font-weight:700;box-shadow:inset 0 -3px var(--ink)}
-section{overflow:auto;padding:14px;flex:1}
-.v{padding:12px;color:#fff;border-radius:4px}.v b{display:block;font-size:19px;line-height:1.3}
-.l3{background:#b3261e}.l2{background:#a34700}.l1{background:#6b5a00}.l0{background:#44525c}
-.z{border-bottom:1px solid var(--line);padding:9px 0}.z i{display:inline-block;width:12px;height:12px;margin-right:7px}
-small,.m{color:var(--mut);font-size:14px}ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
-.row{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}label{display:flex;gap:10px;align-items:center;min-height:44px}
-label input{width:20px;height:20px;min-height:0;flex:none}a{color:inherit}
-textarea{width:100%;height:70px}.warn{background:var(--soft);padding:8px 10px;margin:8px 0;font-size:14px}
-.leaflet-container{font:inherit}.lab{background:none;border:0;box-shadow:none;font-size:13px;color:#333;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff}
-#now{grid-column:1/-1;border:0;border-bottom:1px solid var(--line);border-radius:0;display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap;text-align:left;white-space:normal;width:100%;padding:8px 12px}
-#now b{padding:2px 10px;border-radius:4px;color:#fff}.g{background:#1f6b35}.y{background:#6b5a00}.x{background:#b3261e}.n{background:#44525c}
-@media(max-width:800px){body{grid-template:auto auto 38dvh minmax(0,1fr)/minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}h1{display:none}header button{padding:6px 10px}}
+#now{grid-column:1/-1;margin:0 20px;padding:10px 0;border:0;border-top:1px solid var(--line);display:flex;gap:6px 26px;align-items:center;flex-wrap:wrap;text-align:left;white-space:normal}
+#now b{font-weight:500;padding:5px 14px;color:#fff;letter-spacing:.08em}#now .f{display:flex;flex-direction:column;line-height:1.35;font-size:13px;color:var(--mut)}
+#now .f span{font-size:25px;line-height:1.1;color:var(--ink)}#now .f i{font:400 14px "Noto Sans TC",sans-serif}#now small{flex:1 1 160px}
+.g{background:var(--ok)}.y{background:var(--chk)}.x{background:var(--ban)}.n{background:#4a5552}
+#wrap{position:relative;margin:0 0 20px 20px;border:1px solid var(--ink);padding:5px}
+#map{background:#dfe3df;z-index:0;height:100%}
+.calm{filter:grayscale(.75) sepia(.14) brightness(1.03)}
+#bases{position:absolute;top:16px;right:16px;z-index:5;display:flex;flex-wrap:wrap;justify-content:flex-end;max-width:240px}
+#bases button{background:var(--bg);margin-left:-1px}#bases [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#bmsg{margin:6px 0 0;padding:8px 10px;background:var(--bg);border:1px solid var(--ink);font-size:14px;line-height:1.6}
+aside{display:flex;flex-direction:column;padding:0 20px 20px 24px}
+nav{display:flex;gap:26px;border-bottom:1px solid var(--line)}nav button{border:0;padding:6px 0;margin-bottom:-1px;border-bottom:1px solid transparent}nav button:hover{background:none}nav [aria-selected=true]{border-bottom-color:var(--ink);font-weight:500}
+section{overflow:auto;padding:26px 4px 20px 66px;flex:1;position:relative}
+section::before{content:attr(data-la);position:absolute;left:0;top:22px;writing-mode:vertical-rl;font:300 34px/1 "Cormorant Garamond",Georgia,serif;letter-spacing:.03em}
+.v{padding:16px 18px;color:#fff;margin-bottom:12px}.v b{display:block;font:500 21px/1.5 "Noto Serif TC",serif;letter-spacing:.08em}
+.l3{background:var(--ban)}.l2{background:var(--per)}.l1{background:var(--chk)}.l0{background:none;color:var(--ink);border:1px solid var(--ink)}
+.z{border-bottom:1px solid var(--line);padding:13px 0}.z b{font-weight:500}.z i{display:inline-block;width:9px;height:9px;margin-right:10px}
+small,.m{color:var(--mut);font-size:14px;line-height:1.75}p{margin:10px 0}ul{padding-left:18px;margin:6px 0}li{margin:5px 0}li::marker{color:var(--mut)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#quick{display:block;border-top:1px solid var(--line)}#quick button,.lk a{display:flex;justify-content:space-between;width:100%;min-height:48px;align-items:center;border:0;border-bottom:1px solid var(--line);padding:6px 2px;text-decoration:none}
+#quick button::after,.lk a::after{content:"→";color:var(--mut)}.lk{list-style:none;padding:0;margin:16px 0;border-top:1px solid var(--line)}.lk li{margin:0}.lk a:hover{background:var(--soft)}
+label{display:flex;gap:12px;align-items:center;min-height:48px;border-bottom:1px solid var(--line);line-height:1.6;padding:6px 0}
+label input{width:19px;height:19px;min-height:0;flex:none;accent-color:var(--ink)}a{color:inherit;text-underline-offset:4px}
+#chkreset{margin-top:14px}#log input{border-bottom:1px solid var(--line)}
+.warn{border-left:0;border:1px solid var(--per);padding:10px 14px;font-size:14px;line-height:1.75}
+#must{margin:0;padding:12px 0 0;border-top:1px solid var(--ink);font-size:14px;line-height:1.7}#must b{font-weight:500;color:var(--ban)}
+:root[data-theme=dark] #must b{color:#f0988c}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #must b{color:#f0988c}}
+.leaflet-container{font:inherit}.leaflet-container .leaflet-control-attribution{font-size:11px;letter-spacing:0}.leaflet-bar,.leaflet-touch .leaflet-bar{border:1px solid #1f2624!important;border-radius:0!important}.leaflet-bar a{border-radius:0!important;background:#f7f7f2!important;color:#1f2624!important}
+.lab{background:none;border:0;box-shadow:none;font-size:13px;color:#1f2624;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}.sat .lab{color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 6px #000}
+@media(max-width:800px){html,body{height:auto}body{min-height:100dvh;height:auto;grid-template:auto auto 42dvh auto/minmax(0,1fr)}#must{position:sticky;bottom:0;background:var(--bg);z-index:10;padding-bottom:10px}section{overflow:visible}header{padding:10px 14px;gap:10px}h1{display:none}header>button{padding:6px 12px}
+#now{margin:0 14px;padding:8px 0 10px;gap:6px 20px}#now b{flex:1 1 100%;text-align:center}#now .f span{font-size:22px}#now small{flex-basis:100%;line-height:1.4}
+#wrap{margin:0 14px;padding:4px}#bases{top:12px;right:12px}aside{padding:4px 14px 0}nav{justify-content:space-between;gap:8px}nav button{flex:1}
+section{padding:18px 2px 14px}section::before{position:static;display:block;writing-mode:horizontal-tb;font-size:22px;margin-bottom:2px;color:var(--mut)}h2{font-size:22px}#must{padding-top:8px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<header><h1>韓國飛行地圖</h1>
+<header><h1><span class="la">Korea Flight Map</span>韓國飛行地圖</h1>
 <form id="f" autocomplete="off"><input id="q" placeholder="地點、韓文地名或座標" aria-label="搜尋地點或座標"><button>搜尋</button><div id="hits" hidden></div></form>
 <button id="gps">我的位置</button></header>
 <button id="now" aria-live="polite">目前位置的風速與天氣：按這裡定位</button>
 <div id="wrap"><div id="map" role="application" aria-label="空域地圖"></div><div id="bases" role="group" aria-label="底圖"><p id="bmsg" role="status" hidden></p></div></div>
 <aside><nav role="tablist" id="nav"></nav>
-<section id="s-here"><h2>先選一個地點</h2><p>點地圖任一處、搜尋地點，或按「我的位置」。</p><div id="quick" class="row"></div></section>
-<section id="s-layer" hidden><h2>圖層</h2><div id="layers"></div>
+<section id="s-here" data-la="Search"><h2>先選一個地點</h2><p>點地圖任一處、搜尋地點，或按「我的位置」。</p><div id="quick" class="row"></div></section>
+<section id="s-layer" data-la="Layers" hidden><h2>圖層</h2><div id="layers"></div>
 <p class="m">空域座標：韓國國土交通部航空公告（AIP），2026-12-24 生效版。輕航空域另參考 airportal。國立公園範圍：OpenStreetMap 貢獻者。行政界線：southkorea-maps（韓國統計廳 2018）。</p>
 <h3>這份圖資沒有收錄</h3><ul><li>臨時禁飛與 NOTAM</li><li>小型飛行場交通區、軍事設施與港口</li><li>文化遺產保護區、海水浴場、私有地的管理規定</li></ul></section>
-<section id="s-rule" hidden><h2>規定摘要</h2><p class="m">查證日 2026-12-27。以 250 克以下、休閒飛行的外國旅客為準。</p>
+<section id="s-rule" data-la="Rules" hidden><h2>規定摘要</h2><p class="m">查證日 2026-12-27。以 250 克以下、休閒飛行的外國旅客為準。</p>
 <h3>重量免掉的，只有登記和證照</h3><p>250 克以下不用登記機體、不用操作證。空域、高度、夜間規定照樣適用。換長效電池或加裝配件超過 250 克，就要重新確認。</p>
 <h3>一定要先申請核准</h3><ul><li>機場管制圈（中心半徑 9.3 公里）</li><li>禁飛區：首爾市中心、軍事分界線、核電廠周邊</li><li>離地 150 公尺以上</li><li>首爾大部分地區屬限航區 R75，也要申請</li></ul><p>飛行核准約 3 個工作天，空拍申請約 4 個工作天，都在「드론원스톱」辦理。</p>
 <h3>空拍另外算</h3><p>沒有禁拍設施的地方可以自由拍。無法確定附近有沒有軍事或國安設施時，要提出空拍申請確認。</p>
 <h3>飛行中</h3><ul><li>日落後到日出前不飛</li><li>保持肉眼看得到飛機</li><li>不飛越人群、不拍他人隱私</li><li>飲酒後不飛</li></ul>
 <h3>罰則</h3><ul><li>禁飛區未經核准：1 年以下徒刑或 1,000 萬韓元以下罰金（2026-09-17 起）</li><li>濟州機場管制圈未經核准：最高 500 萬韓元</li><li>漢拏山國立公園內違規：報導為最高 200 萬韓元</li></ul>
 <h3>聯絡</h3><ul><li>濟州地方航空廳 064-797-1744</li><li>警察 112</li></ul>
-<h3>官方入口</h3><ul id="links"></ul></section>
-<section id="s-log" hidden><h2>飛行前檢查</h2><div id="chk"></div><button id="chkreset">清空勾選</button>
+<h3>官方入口</h3><ul id="links" class="lk"></ul></section>
+<section id="s-log" data-la="Logbook" hidden><h2>飛行前檢查</h2><div id="chk"></div><button id="chkreset">清空勾選</button>
 <h2 style="margin-top:24px">飛行紀錄</h2><p class="m">這是你自己的紀錄，只存在這台裝置的瀏覽器，不會通報韓國官方。</p>
 <div class="row"><button id="in">報到</button><button id="copy">複製全部紀錄</button></div><p id="lmsg" class="m" role="status"></p><div id="log"></div></section>
+<p id="must"><b>起飛前必查</b>　這裡沒有臨時禁飛與軍事設施。請看<a href="https://drone.onestop.go.kr/common/flightArea" target="_blank" rel="noopener">官方空域地圖</a>與<a href="https://aim.koca.go.kr/" target="_blank" rel="noopener">當日公告</a>。</p>
 </aside>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -68,12 +93,12 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('kfly-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('kfly-'+k,JSON.stringify(v));return true}catch{return false}}};
 // k: 類別 → 顯示名、等級、顏色、該怎麼做
 const K={
- p:['禁飛區',3,'#b3261e','沒有核准不能飛。需向主管機關（多為國防部門）申請。'],
- c:['機場管制圈',2,'#d9630b','起飛前必須取得飛行核准，不分重量。'],
- r75:['首都圈限航區',2,'#d9630b','首爾一帶，起飛前必須取得飛行核准。'],
- k:['國立公園',2,'#2e7d32','園區禁止擅自飛行，須先取得公園管理單位許可。'],
- r:['限航／危險區',1,'#8a7400','先查 NOTAM 與官方地圖，確認當天有沒有啟用。'],
- u:['輕航空域',0,'#2673d9','官方劃設的輕型飛行器空域。仍須確認開放對象與時段。']};
+ p:['禁飛區',3,'#9a2a20','沒有核准不能飛。需向主管機關（多為國防部門）申請。'],
+ c:['機場管制圈',2,'#b8561a','起飛前必須取得飛行核准，不分重量。'],
+ r75:['首都圈限航區',2,'#b8561a','首爾一帶，起飛前必須取得飛行核准。'],
+ k:['國立公園',2,'#3c6b4c','園區禁止擅自飛行，須先取得公園管理單位許可。'],
+ r:['限航／危險區',1,'#7d6a1e','先查 NOTAM 與官方地圖，確認當天有沒有啟用。'],
+ u:['輕航空域',0,'#3d6480','官方劃設的輕型飛行器空域。仍須確認開放對象與時段。']};
 const PLACES=[['城山日出峰','성산일출봉',33.4581,126.9425,'天然紀念物，須另洽管理單位'],['牛島','우도',33.5045,126.954],['涉地可支','섭지코지',33.424,126.9306],['月汀里海邊','월정리',33.556,126.7958],['咸德海水浴場','함덕',33.543,126.6695],['挾才海水浴場','협재',33.394,126.2396],['涯月','애월',33.4626,126.3106],['梨湖木筏海邊','이호테우',33.4978,126.453],['龍頭岩','용두암',33.5163,126.5119],['漢拏山白鹿潭','백록담 한라산',33.3617,126.5292],['中文穡達海邊','중문색달',33.245,126.4115],['山房山','산방산',33.2413,126.313],['松岳山','송악산',33.1997,126.2905],['天地淵瀑布','천지연',33.247,126.5545],['正房瀑布','정방폭포',33.2448,126.5718],['城邑民俗村','성읍민속마을',33.3869,126.8003],
 ['海雲台','해운대 부산',35.1587,129.1604],['廣安里','광안리 부산',35.1532,129.1186],['甘川文化村','감천문화마을 부산',35.0975,129.0106],['太宗台','태종대 부산',35.053,129.087],['海東龍宮寺','해동용궁사 부산',35.1884,129.2233],
 ['景福宮','경복궁 서울 首爾',37.5796,126.977,'鄰近青瓦台，官方要求事先與管理單位協調'],['南山塔','남산 서울 首爾',37.5512,126.9882],['汝矣島漢江公園','여의도 서울 首爾',37.5284,126.9326],['廣渡口漢江公園','광나루 서울 首爾',37.5487,127.1205],['慶州瞻星台','첨성대 경주',35.8347,129.219],['全州韓屋村','전주한옥마을',35.815,127.153],['束草海邊','속초',38.1907,128.6033],['江陵鏡浦','경포 강릉',37.8055,128.908]].map(p=>({n:p[0],a:p[1],ll:[p[2],p[3]],note:p[4]}));
@@ -99,18 +124,18 @@ const map=L.map('map',{zoomControl:true,preferCanvas:true,maxZoom:18,minZoom:6})
 map.attributionControl.setPrefix('');
 const land=L.geoJSON(LAND,{interactive:false,style:{color:'#8b8b8b',weight:1,fillColor:'#fafaf7',fillOpacity:1}}).addTo(map);
 // 底圖：街道、衛星、線稿。內嵌在 Claude 時外部圖磚會被擋，只剩線稿
-const BASE={street:['街道',L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'})],
+const BASE={street:['街道',L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'calm',attribution:'© OpenStreetMap contributors'})],
  sat:['衛星',L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:17,attribution:'影像 © Esri, Maxar, Earthstar Geographics'})],
  line:['線稿',null]};
 let base='line';
 const setBase=k=>{if(!BASE[k])k='street';for(const b in BASE)BASE[b][1]?.remove();base=k;BASE[k][1]?.addTo(map);
  land.setStyle({fillOpacity:k=='line'?1:0,color:k=='sat'?'#fff':'#8b8b8b',opacity:k=='line'?1:.5});
- for(const b in BASE)$('b-'+b).setAttribute('aria-pressed',b==k);$('bmsg').hidden=true;store.set('base',k)};
+ for(const b in BASE)$('b-'+b).setAttribute('aria-pressed',b==k);$('map').classList.toggle('sat',k=='sat');$('bmsg').hidden=true;store.set('base',k)};
 $('bases').insertAdjacentHTML('afterbegin',Object.keys(BASE).map(k=>`<button id="b-${k}" aria-pressed="false">${BASE[k][0]}</button>`).join(''));
 for(const k in BASE){$('b-'+k).onclick=()=>{if(embedded&&k!='line'){$('bmsg').textContent='Claude 頁面不能載入外部地圖，請用你自己的網址開啟。';$('bmsg').hidden=false}else setBase(k)};BASE[k][1]?.on('tileerror',()=>{if(base==k){$('bmsg').textContent='部分底圖載入失敗，可換另一種底圖。';$('bmsg').hidden=false}})}
 const on=store.get('layers',{p:1,c:1,r75:1,k:1,r:1,u:1}),grp={};
 for(const k in K)grp[k]=L.layerGroup();
-for(const z of ZONES)for(const g of z.g){const s={color:K[z.k][2],weight:1.5,fillOpacity:z.k=='r'?.08:.2,interactive:false,dashArray:z.est?'5 5':null};(g.c?L.circle(g.c,{...s,radius:g.r*1000}):L.polygon(g.p,s)).addTo(grp[z.k])}
+for(const z of ZONES)for(const g of z.g){const s={color:K[z.k][2],weight:1.5,fillOpacity:z.k=='r'?.1:z.k=='u'?.15:.26,interactive:false,dashArray:z.est?'5 5':null};(g.c?L.circle(g.c,{...s,radius:g.r*1000}):L.polygon(g.p,s)).addTo(grp[z.k])}
 for(const k in K)if(on[k])grp[k].addTo(map);
 $('layers').innerHTML=Object.keys(K).map(k=>`<label><input type="checkbox" id="ly-${k}" ${on[k]?'checked':''}><span style="width:14px;height:14px;background:${K[k][2]}"></span>${K[k][0]}</label>`).join('')+'<p class="m">關掉圖層只影響地圖顯示，查詢結果仍會列出全部規定。</p>';
 for(const k in K)$('ly-'+k).onchange=e=>{on[k]=+e.target.checked;e.target.checked?grp[k].addTo(map):grp[k].remove();store.set('layers',on)};
@@ -140,7 +165,7 @@ const pick=(ll,name,note,move)=>{
  (age()>28?`<p class="warn">圖資已經 ${age()} 天沒更新。韓國航空公告約每 4 週改版，請以官方地圖為準。</p>`:'')+
  `<p>座標 ${c}<br>今天日出 ${a}，日落 ${b}（韓國時間）</p><p id="wx" class="m"></p>
  <div class="row"><button id="save">收藏地點</button><button id="cpc">複製座標</button></div>
- <ul><li><a href="https://drone.onestop.go.kr/common/flightArea" target="_blank" rel="noopener">韓國官方空域地圖</a></li><li><a href="https://www.google.com/maps/search/?api=1&query=${c}" target="_blank" rel="noopener">在 Google 地圖開啟</a></li><li><a href="https://www.windy.com/?${c},11" target="_blank" rel="noopener">在 Windy 看風</a></li></ul><div id="fav"></div>`;
+ <ul class="lk"><li><a href="https://drone.onestop.go.kr/common/flightArea" target="_blank" rel="noopener">韓國官方空域地圖</a></li><li><a href="https://www.google.com/maps/search/?api=1&query=${c}" target="_blank" rel="noopener">在 Google 地圖開啟</a></li><li><a href="https://www.windy.com/?${c},11" target="_blank" rel="noopener">在 Windy 看風</a></li></ul><div id="fav"></div>`;
  if(!out){$('save').onclick=()=>{const v=store.get('fav',[]);v.unshift({n:name||c,ll:cur.ll,note});store.set('fav',v.slice(0,50));favs()};
  $('cpc').onclick=async e=>{try{await navigator.clipboard.writeText(c);e.target.textContent='已複製'}catch{e.target.textContent='無法複製，請手動選取'}};favs();wx(cur.ll)}
  show('here')};
@@ -161,6 +186,7 @@ const judge=c=>{const bad=[],care=[],w=c.wind_speed_10m,g=c.wind_gusts_10m,hi=Ma
 const getWx=async ll=>{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ll[0]}&longitude=${ll[1]}&current=temperature_2m,precipitation,weather_code,visibility,is_day,wind_speed_10m,wind_gusts_10m,wind_speed_80m,wind_speed_120m&wind_speed_unit=ms`,{cache:'no-store'});if(!r.ok)throw 0;return(await r.json()).current};
 const n1=x=>Number(x).toFixed(1);
 const facts=c=>{const hi=[c.wind_speed_80m,c.wind_speed_120m].filter(x=>x!=null);return `${WC(c.weather_code)} ${Math.round(c.temperature_2m)}°C，風速 ${n1(c.wind_speed_10m)} m/s，陣風 ${n1(c.wind_gusts_10m)} m/s${hi.length?`，約百米高 ${n1(Math.max(...hi))} m/s`:''}${c.precipitation>0?`，降水 ${c.precipitation} mm`:''}`};
+const cells=c=>{const hi=[c.wind_speed_80m,c.wind_speed_120m].filter(x=>x!=null),f=(n,v,u)=>`<span class="f">${n}<span class="la">${v} <i>${u}</i></span></span>`;return f('風速',n1(c.wind_speed_10m),'m/s')+f('陣風',n1(c.wind_gusts_10m),'m/s')+(hi.length?f('約百米高',n1(Math.max(...hi)),'m/s'):'')+f(WC(c.weather_code),Math.round(c.temperature_2m),'°C')+(c.precipitation>0?f('降水',c.precipitation,'mm'):'')};
 const inKR=ll=>ll[0]>=33&&ll[0]<=38.7&&ll[1]>=124.5&&ll[1]<=131.9&&!(ll[0]<34.8&&ll[1]>128.95);
 const wx=async ll=>{const el=$('wx');if(embedded){el.textContent='這個版本無法讀取即時天氣，請用下方 Windy 連結。';return}
  el.textContent='讀取天氣中';try{const c=await getWx(ll);if(cur.ll!=ll||!$('wx'))return;const j=judge(c);$('wx').textContent=`${facts(c)}。${j.t}${j.why.length?'：'+j.why.join('、'):''}。`}catch{if(cur.ll==ll&&$('wx'))$('wx').textContent='天氣讀取失敗，請用下方 Windy 連結。'}};
@@ -172,7 +198,7 @@ const drawNow=async()=>{if(!here||busy)return;busy=true;const ll=here,el=$('now'
   if(lv>=2)j={c:'x',t:lv==3?'禁飛區，不能起飛':'未取得許可不能起飛',why:j.why};
   else if(lv==1&&j.c!='x')j={c:'y',t:'先查公告再飛',why:j.why};
   const hm=new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
-  el.innerHTML=`<b class="${j.c}">${j.t}</b><span>${facts(c)}</span><small>${esc([...j.why,kr?'':'不在韓國，未判斷空域',hm+' 更新'].filter(Boolean).join('，'))}</small>`}
+  el.innerHTML=`<b class="${j.c}">${j.t}</b>${cells(c)}<small>${esc([...j.why,kr?'':'不在韓國，未判斷空域',hm+' 更新'].filter(Boolean).join('，'))}</small>`}
  catch{el.innerHTML=`<b class="${lv>=2?'x':'n'}">${lv==3?'禁飛區，不能起飛':lv==2?'未取得許可不能起飛':'無法判斷'}</b><span>天氣讀取失敗，按這裡重試</span>`}
  busy=false;if(here!=ll)drawNow()};
 const locate=()=>new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(p=>{here=[+p.coords.latitude.toFixed(5),+p.coords.longitude.toFixed(5)];store.set('gps',1);drawNow();ok(p)},no,{enableHighAccuracy:true,timeout:15000,maximumAge:60000}));
