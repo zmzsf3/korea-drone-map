@@ -26,9 +26,9 @@ form button{border:0}button{cursor:pointer;white-space:nowrap}button:hover{backg
 #hits{position:absolute;z-index:1200;top:50px;left:0;right:0;background:var(--bg);border:1px solid var(--ink);max-height:50vh;overflow:auto}
 #hits button{display:block;width:100%;border:0;border-bottom:1px solid var(--line);text-align:left;white-space:normal}
 #now{grid-column:1/-1;margin:0 20px;padding:10px 0;border:0;border-top:1px solid var(--line);display:flex;gap:6px 26px;align-items:center;flex-wrap:wrap;text-align:left;white-space:normal}
-#now b{font-weight:500;padding:5px 14px;color:#fff;letter-spacing:.08em}#now .f{display:flex;flex-direction:column;line-height:1.35;font-size:13px;color:var(--mut)}
+#now .sg b{font-size:20px}.sg{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--ink)}.sg b{font:500 17px/1.5 "Noto Serif TC",serif;letter-spacing:.06em}.sg em{font:500 15px/1 "Noto Sans TC",sans-serif;letter-spacing:.1em;padding:8px 14px;display:inline-flex;align-items:center;gap:8px}.sg em::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}#now .f{display:flex;flex-direction:column;line-height:1.35;font-size:13px;color:var(--mut)}
 #now .f span{font-size:25px;line-height:1.1;color:var(--ink)}#now .f i{font:400 14px "Noto Sans TC",sans-serif}#now small{flex:1 1 160px}
-.g{background:var(--ok)}.y{background:var(--chk)}.x{background:var(--ban)}.n{background:#4a5552}
+.g{background:#1f7a48;color:#fff}.y{background:#f3c52f;color:#1f2624}.x{background:#c0271b;color:#fff}
 #wrap{position:relative;margin:0 0 20px 20px;border:1px solid var(--ink);padding:5px}
 #map{background:#dfe3df;z-index:0;height:100%}
 .calm{filter:grayscale(.75) sepia(.14) brightness(1.03)}
@@ -55,7 +55,7 @@ label input{width:19px;height:19px;min-height:0;flex:none;accent-color:var(--ink
 .leaflet-container{font:inherit}.leaflet-container .leaflet-control-attribution{font-size:11px;letter-spacing:0}.leaflet-bar,.leaflet-touch .leaflet-bar{border:1px solid #1f2624!important;border-radius:0!important}.leaflet-bar a{border-radius:0!important;background:#f7f7f2!important;color:#1f2624!important}
 .lab{background:none;border:0;box-shadow:none;font-size:13px;color:#1f2624;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}.sat .lab{color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 6px #000}
 @media(max-width:800px){html,body{height:auto}body{min-height:100dvh;height:auto;grid-template:auto auto 42dvh auto/minmax(0,1fr)}#must{position:sticky;bottom:0;background:var(--bg);z-index:10;padding-bottom:10px}section{overflow:visible}header{padding:10px 14px;gap:10px}h1{display:none}header>button{padding:6px 12px}
-#now{margin:0 14px;padding:8px 0 10px;gap:6px 20px}#now b{flex:1 1 100%;text-align:center}#now .f span{font-size:22px}#now small{flex-basis:100%;line-height:1.4}
+#now{margin:0 14px;padding:8px 0 10px;gap:6px 20px}#now .sg{flex:1 1 100%;justify-content:space-between}#now .f span{font-size:22px}#now small{flex-basis:100%;line-height:1.4}
 #wrap{margin:0 14px;padding:4px}#bases{top:12px;right:12px}aside{padding:4px 14px 0}nav{justify-content:space-between;gap:8px}nav button{flex:1}
 section{padding:18px 2px 14px}section::before{position:static;display:block;writing-mode:horizontal-tb;font-size:22px;margin-bottom:2px;color:var(--mut)}h2{font-size:22px}#must{padding-top:8px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -123,16 +123,15 @@ const embedded=/claude/i.test(location.hostname)||location.origin==='null'&&loca
 const map=L.map('map',{zoomControl:true,preferCanvas:true,maxZoom:18,minZoom:6}).setView([33.38,126.55],10);
 map.attributionControl.setPrefix('');
 const land=L.geoJSON(LAND,{interactive:false,style:{color:'#8b8b8b',weight:1,fillColor:'#fafaf7',fillOpacity:1}}).addTo(map);
-// 底圖：街道、衛星、線稿。內嵌在 Claude 時外部圖磚會被擋，只剩線稿
+// 底圖：街道、衛星。內嵌在 Claude 時外部圖磚會被擋，只畫行政界線、不顯示切換鈕
 const BASE={street:['街道',L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'calm',attribution:'© OpenStreetMap contributors'})],
- sat:['衛星',L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:17,attribution:'影像 © Esri, Maxar, Earthstar Geographics'})],
- line:['線稿',null]};
-let base='line';
+ sat:['衛星',L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:17,attribution:'影像 © Esri, Maxar, Earthstar Geographics'})]};
+let base=null;
 const setBase=k=>{if(!BASE[k])k='street';for(const b in BASE)BASE[b][1]?.remove();base=k;BASE[k][1]?.addTo(map);
- land.setStyle({fillOpacity:k=='line'?1:0,color:k=='sat'?'#fff':'#8b8b8b',opacity:k=='line'?1:.5});
+ land.setStyle({fillOpacity:0,color:k=='sat'?'#fff':'#8b8b8b',opacity:.5});
  for(const b in BASE)$('b-'+b).setAttribute('aria-pressed',b==k);$('map').classList.toggle('sat',k=='sat');$('bmsg').hidden=true;store.set('base',k)};
 $('bases').insertAdjacentHTML('afterbegin',Object.keys(BASE).map(k=>`<button id="b-${k}" aria-pressed="false">${BASE[k][0]}</button>`).join(''));
-for(const k in BASE){$('b-'+k).onclick=()=>{if(embedded&&k!='line'){$('bmsg').textContent='Claude 頁面不能載入外部地圖，請用你自己的網址開啟。';$('bmsg').hidden=false}else setBase(k)};BASE[k][1]?.on('tileerror',()=>{if(base==k){$('bmsg').textContent='部分底圖載入失敗，可換另一種底圖。';$('bmsg').hidden=false}})}
+for(const k in BASE){$('b-'+k).onclick=()=>setBase(k);BASE[k][1]?.on('tileerror',()=>{if(base==k){$('bmsg').textContent='部分底圖載入失敗，可換另一種底圖。';$('bmsg').hidden=false}})}
 const on=store.get('layers',{p:1,c:1,r75:1,k:1,r:1,u:1}),grp={};
 for(const k in K)grp[k]=L.layerGroup();
 for(const z of ZONES)for(const g of z.g){const s={color:K[z.k][2],weight:1.5,fillOpacity:z.k=='r'?.1:z.k=='u'?.15:.26,interactive:false,dashArray:z.est?'5 5':null};(g.c?L.circle(g.c,{...s,radius:g.r*1000}):L.polygon(g.p,s)).addTo(grp[z.k])}
@@ -142,7 +141,7 @@ for(const k in K)$('ly-'+k).onchange=e=>{on[k]=+e.target.checked;e.target.checke
 const labs=L.layerGroup().addTo(map);
 const drawLabs=()=>{labs.clearLayers();const z=map.getZoom(),b=map.getBounds();for(const p of PLACES)if((p.adm?z>=9&&embedded&&z<12:z>=11)&&b.contains(p.ll))L.tooltip({permanent:true,direction:'center',className:'lab'}).setLatLng(p.ll).setContent(esc(p.n)).addTo(labs)};
 map.on('moveend',drawLabs);drawLabs();
-setBase(embedded?'line':store.get('base','street'));
+if(embedded)$('bases').hidden=true;else setBase(store.get('base','street'));
 
 /* ---- 查詢 ---- */
 let cur=null,mark=null;
@@ -188,18 +187,21 @@ const n1=x=>Number(x).toFixed(1);
 const facts=c=>{const hi=[c.wind_speed_80m,c.wind_speed_120m].filter(x=>x!=null);return `${WC(c.weather_code)} ${Math.round(c.temperature_2m)}°C，風速 ${n1(c.wind_speed_10m)} m/s，陣風 ${n1(c.wind_gusts_10m)} m/s${hi.length?`，約百米高 ${n1(Math.max(...hi))} m/s`:''}${c.precipitation>0?`，降水 ${c.precipitation} mm`:''}`};
 const cells=c=>{const hi=[c.wind_speed_80m,c.wind_speed_120m].filter(x=>x!=null),f=(n,v,u)=>`<span class="f">${n}<span class="la">${v} <i>${u}</i></span></span>`;return f('風速',n1(c.wind_speed_10m),'m/s')+f('陣風',n1(c.wind_gusts_10m),'m/s')+(hi.length?f('約百米高',n1(Math.max(...hi)),'m/s'):'')+f(WC(c.weather_code),Math.round(c.temperature_2m),'°C')+(c.precipitation>0?f('降水',c.precipitation,'mm'):'')};
 const inKR=ll=>ll[0]>=33&&ll[0]<=38.7&&ll[1]>=124.5&&ll[1]<=131.9&&!(ll[0]<34.8&&ll[1]>128.95);
+// 天氣加空域的總結。燈號：g 綠可飛、y 黃注意、x 紅勿飛。空域有限制時一律蓋過天氣
+const LAMP={g:'可飛',y:'注意',x:'勿飛'};
+const airLv=ll=>inKR(ll)?Math.max(0,...query(ll).filter(x=>x.d<=0).map(x=>K[x.z.k][1])):0;
+const sum=(c,ll)=>{const lv=airLv(ll),j=judge(c);if(lv>=2)return{c:'x',t:lv==3?'禁飛區，不能起飛':'未取得許可不能起飛',why:j.why};if(lv==1&&j.c!='x')return{c:'y',t:'先查公告再飛',why:j.why};return j};
+const lamp=(t,c,kr)=>`<span class="sg"><b>${t}</b><em class="${c}">${c=='g'&&!kr?'天氣可飛':LAMP[c]}</em></span>`;
 const wx=async ll=>{const el=$('wx');if(embedded){el.textContent='這個版本無法讀取即時天氣，請用下方 Windy 連結。';return}
- el.textContent='讀取天氣中';try{const c=await getWx(ll);if(cur.ll!=ll||!$('wx'))return;const j=judge(c);$('wx').textContent=`${facts(c)}。${j.t}${j.why.length?'：'+j.why.join('、'):''}。`}catch{if(cur.ll==ll&&$('wx'))$('wx').textContent='天氣讀取失敗，請用下方 Windy 連結。'}};
+ el.textContent='讀取天氣中';try{const c=await getWx(ll);if(cur.ll!=ll||!$('wx'))return;const j=sum(c,ll);$('wx').innerHTML=lamp(j.t,j.c,inKR(ll))+`<br>${facts(c)}${j.why.length?'<br>原因：'+j.why.join('、'):''}`}catch{if(cur.ll==ll&&$('wx'))$('wx').textContent='天氣讀取失敗，請用下方 Windy 連結。'}};
 // 頂端列：永遠跟著 GPS 所在位置，不受地圖選點影響
 let here=null,busy=false;
 const drawNow=async()=>{if(!here||busy)return;busy=true;const ll=here,el=$('now');
- const kr=inKR(ll),lv=kr?Math.max(0,...query(ll).filter(x=>x.d<=0).map(x=>K[x.z.k][1])):0;
- try{const c=await getWx(ll);let j=judge(c);
-  if(lv>=2)j={c:'x',t:lv==3?'禁飛區，不能起飛':'未取得許可不能起飛',why:j.why};
-  else if(lv==1&&j.c!='x')j={c:'y',t:'先查公告再飛',why:j.why};
+ const kr=inKR(ll),lv=airLv(ll);
+ try{const c=await getWx(ll);const j=sum(c,ll);
   const hm=new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
-  el.innerHTML=`<b class="${j.c}">${j.t}</b>${cells(c)}<small>${esc([...j.why,kr?'':'不在韓國，未判斷空域',hm+' 更新'].filter(Boolean).join('，'))}</small>`}
- catch{el.innerHTML=`<b class="${lv>=2?'x':'n'}">${lv==3?'禁飛區，不能起飛':lv==2?'未取得許可不能起飛':'無法判斷'}</b><span>天氣讀取失敗，按這裡重試</span>`}
+  el.innerHTML=`${lamp(j.t,j.c,kr)}${cells(c)}<small>${esc([...j.why,kr?'':'不在韓國，未判斷空域',hm+' 更新'].filter(Boolean).join('，'))}</small>`}
+ catch{el.innerHTML=`${lv>=2?lamp(lv==3?'禁飛區，不能起飛':'未取得許可不能起飛','x',kr):'<span class="sg"><b>無法判斷</b></span>'}<span>天氣讀取失敗，按這裡重試</span>`}
  busy=false;if(here!=ll)drawNow()};
 const locate=()=>new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(p=>{here=[+p.coords.latitude.toFixed(5),+p.coords.longitude.toFixed(5)];store.set('gps',1);drawNow();ok(p)},no,{enableHighAccuracy:true,timeout:15000,maximumAge:60000}));
 const auto=()=>{if(store.get('gps',0)&&!document.hidden)locate().catch(()=>{here?drawNow():$('now').textContent='定位失敗，按這裡重試'})};
