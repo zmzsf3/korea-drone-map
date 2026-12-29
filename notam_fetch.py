@@ -21,15 +21,15 @@ def fetch(now):
     body, rows, total = urllib.parse.urlencode(form).encode(), [], None
     for page in range(1, 21):
         req = urllib.request.Request(URL % page, body, {'Content-Type': 'application/x-www-form-urlencoded',
-                                                        'User-Agent': 'korea-drone-map (personal, every 2h)'})
+                                                        'User-Agent': 'korea-drone-map (personal)'})
         for tries in range(3):
             try:
-                d = json.load(urllib.request.urlopen(req, timeout=60))
+                d = json.load(urllib.request.urlopen(req, timeout=25))
                 break
             except Exception:
                 if tries == 2:
                     raise
-                time.sleep(10)
+                time.sleep(5)
         total = int(d['Total'])
         rows += d['DATA']
         if len(rows) >= total or not d['DATA']:
